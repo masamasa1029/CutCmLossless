@@ -100,4 +100,4 @@ PowerShell 版は `-DryRun`、`-Force`、`-KeepTempSegments`、`-CmTitlePattern`
   区間切り出し（分割判定が全区間 ActualStart と一致）・切り詰め・
   チャプター時刻計算まで確認。結合は `--chapter-charset` を
   `--chapters` より前に置く必要があり、逆順で失敗したため修正済み。
-  修正後の実ファイル通し実行は未確認。
+  修正後に実ファイルで再実行し、チャプター付き出力の成功を確認済み。
