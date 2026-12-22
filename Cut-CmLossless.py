@@ -18,11 +18,13 @@ Windows と Ubuntu の両方で動く。必要なものは ffmpeg、ffprobe、mk
     Windows: winget install --id MoritzBunkus.MKVToolNix -e
              （PATH に無くても C:\\Program Files\\MKVToolNix を探す）
 
---chapters を付けると、残った CM 末尾に「CM残り」、本編開始に「本編」の
-チャプターを付ける。再生中に次のチャプターへ飛ぶだけで CM 末尾を飛ばせる。
+残った CM 末尾に「CM残り」、本編開始に「本編」のチャプターを付けるのが
+既定。再生中に次のチャプターへ飛ぶだけで CM 末尾を飛ばせる。
+チャプターが不要な場合は --no-chapters を付ける。
 
 使い方:
-    python3 Cut-CmLossless.py [--dry-run] [--force] [--keep-temp] [--chapters]
+    python3 Cut-CmLossless.py [--dry-run] [--force] [--keep-temp]
+                              [--chapters | --no-chapters]
                               [--cm-pattern REGEX] 入力.mkv [出力.mkv]
 
 例:
@@ -492,8 +494,10 @@ def parse_arguments():
     )
     argument_parser.add_argument(
         "--chapters",
-        action="store_true",
-        help="残った CM 末尾に「CM残り」、本編開始に「本編」のチャプターを付ける",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="残った CM 末尾に「CM残り」、本編開始に「本編」のチャプターを付ける"
+        "（既定。付けない場合は --no-chapters）",
     )
     argument_parser.add_argument(
         "--cm-pattern",
