@@ -431,9 +431,11 @@ def join_segments(
     print("mkvmerge で区間を結合しています（ストリームコピー）...")
     join_arguments = ["-o", str(output_path)]
     if chapter_file_path is not None:
+        # mkvmerge は --chapter-charset を --chapters より前に置く必要がある
+        # （v103.0 で実測。逆順だと終了コード 2 で失敗する）。
         join_arguments += [
-            "--chapters", str(chapter_file_path),
             "--chapter-charset", "UTF-8",
+            "--chapters", str(chapter_file_path),
         ]
     else:
         join_arguments.append("--no-chapters")

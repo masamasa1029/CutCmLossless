@@ -96,4 +96,8 @@ PowerShell 版は `-DryRun`、`-Force`、`-KeepTempSegments`、`-CmTitlePattern`
   偽 mkvmerge での split / join 引数受け渡しまで確認。
   `--chapters` のチャプター時刻計算（実測区間尺の積み上げ）と
   チャプターファイル生成、join への引数受け渡しも偽 mkvmerge で確認。
-  実 mkvmerge での通し実行は未実施。
+- 実録画ファイル + mkvmerge v103.0 で Python 版 `--chapters` を実行し、
+  区間切り出し（分割判定が全区間 ActualStart と一致）・切り詰め・
+  チャプター時刻計算まで確認。結合は `--chapter-charset` を
+  `--chapters` より前に置く必要があり、逆順で失敗したため修正済み。
+  修正後の実ファイル通し実行は未確認。
