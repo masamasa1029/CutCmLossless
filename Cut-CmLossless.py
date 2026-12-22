@@ -18,8 +18,11 @@ Windows と Ubuntu の両方で動く。必要なものは ffmpeg、ffprobe、mk
     Windows: winget install --id MoritzBunkus.MKVToolNix -e
              （PATH に無くても C:\\Program Files\\MKVToolNix を探す）
 
+--chapters を付けると、残った CM 末尾に「CM残り」、本編開始に「本編」の
+チャプターを付ける。再生中に次のチャプターへ飛ぶだけで CM 末尾を飛ばせる。
+
 使い方:
-    python3 Cut-CmLossless.py [--dry-run] [--force] [--keep-temp]
+    python3 Cut-CmLossless.py [--dry-run] [--force] [--keep-temp] [--chapters]
                               [--cm-pattern REGEX] 入力.mkv [出力.mkv]
 
 例:
@@ -349,13 +352,91 @@ def trim_segments(ffmpeg_path, segments, raw_segment_paths, temp_directory):
     return trimmed_segment_paths
 
 
-def join_segments(mkvmerge_path, trimmed_segment_paths, output_path):
+def probe_duration_seconds(ffprobe_path, media_path):
+    """ファイルの尺（秒）を ffprobe で測る。測れなければ None。"""
+    duration_result = subprocess.run(
+        [
+            ffprobe_path, "-v", "error",
+            "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1",
+            str(media_path),
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    duration_text = duration_result.stdout.strip()
+    if not duration_text:
+        return None
+    return float(duration_text)
+
+
+def build_chapter_entries(segments, segment_durations):
+    """出力側のチャプター一覧（時刻秒, 名前）を作る。
+
+    segment_durations は各区間の尺。本実行では切り詰め後の区間ファイルの
+    実測値、DryRun では計算値を渡す。結合位置はパケット境界の分だけ
+    計算値からずれることがあるため、実測値の積み上げが正確になる。
+
+    CM 末尾がほぼ無い区間（0.05 秒以下）には CM残りチャプターを付けない。
+    名前を「CM」ではなく「CM残り」にするのは、出力ファイルをもう一度
+    このスクリプトに掛けたときに CM 判定されないようにするため。
+    """
+    chapter_entries = []
+    segment_offset_seconds = 0.0
+    for segment, segment_duration in zip(segments, segment_durations):
+        if segment.cm_tail_seconds > 0.05:
+            chapter_entries.append((segment_offset_seconds, "CM残り"))
+            chapter_entries.append(
+                (segment_offset_seconds + segment.cm_tail_seconds, "本編")
+            )
+        else:
+            chapter_entries.append((segment_offset_seconds, "本編"))
+        segment_offset_seconds += segment_duration
+    return chapter_entries
+
+
+def print_chapter_entries(chapter_entries):
+    """チャプター一覧を表示する。"""
+    print()
+    print("チャプター:")
+    for chapter_time, chapter_name in chapter_entries:
+        print(f"  {format_time(chapter_time)} {chapter_name}")
+
+
+def write_chapter_file(chapter_entries, chapter_file_path):
+    """mkvmerge の単純チャプター形式でチャプターファイルを書く。"""
+    chapter_lines = []
+    for chapter_number, (chapter_time, chapter_name) in enumerate(
+        chapter_entries, start=1
+    ):
+        chapter_lines.append(
+            f"CHAPTER{chapter_number:02d}={format_time(chapter_time)}"
+        )
+        chapter_lines.append(f"CHAPTER{chapter_number:02d}NAME={chapter_name}")
+    chapter_file_path.write_text(
+        "\n".join(chapter_lines) + "\n", encoding="utf-8"
+    )
+
+
+def join_segments(
+    mkvmerge_path, trimmed_segment_paths, output_path, chapter_file_path=None
+):
     """手順3: mkvmerge で区間を結合する。
 
     2件目以降は + を付けて、追加ではなく追記（append）として扱わせる。
+    chapter_file_path があればそのチャプターを付け、無ければ付けない。
     """
     print("mkvmerge で区間を結合しています（ストリームコピー）...")
-    join_arguments = ["-o", str(output_path), "--no-chapters"]
+    join_arguments = ["-o", str(output_path)]
+    if chapter_file_path is not None:
+        join_arguments += [
+            "--chapters", str(chapter_file_path),
+            "--chapter-charset", "UTF-8",
+        ]
+    else:
+        join_arguments.append("--no-chapters")
     for index, trimmed_segment_path in enumerate(trimmed_segment_paths):
         if index == 0:
             join_arguments.append(str(trimmed_segment_path))
@@ -366,22 +447,9 @@ def join_segments(mkvmerge_path, trimmed_segment_paths, output_path):
 
 def verify_output_duration(ffprobe_path, output_path, expected_total_seconds):
     """実際の出力尺を測って、見込みと大きく違う場合は警告する。"""
-    duration_result = subprocess.run(
-        [
-            ffprobe_path, "-v", "error",
-            "-show_entries", "format=duration",
-            "-of", "default=noprint_wrappers=1:nokey=1",
-            str(output_path),
-        ],
-        stdout=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    duration_text = duration_result.stdout.strip()
-    if not duration_text:
+    actual_duration_seconds = probe_duration_seconds(ffprobe_path, output_path)
+    if actual_duration_seconds is None:
         return
-    actual_duration_seconds = float(duration_text)
     print(
         f"実際の出力尺: {actual_duration_seconds:.3f} 秒"
         f"（見込み {expected_total_seconds:.3f} 秒）"
@@ -419,6 +487,11 @@ def parse_arguments():
         "--keep-temp",
         action="store_true",
         help="一時区間ファイルを消さずに残す",
+    )
+    argument_parser.add_argument(
+        "--chapters",
+        action="store_true",
+        help="残った CM 末尾に「CM残り」、本編開始に「本編」のチャプターを付ける",
     )
     argument_parser.add_argument(
         "--cm-pattern",
@@ -468,6 +541,15 @@ def main():
         segments = build_segments(program_chapters, keyframe_times)
         expected_total_seconds = print_segment_table(segments)
 
+        if arguments.chapters and arguments.dry_run:
+            # DryRun では区間ファイルが無いので、計算値で積み上げる。
+            planned_durations = [
+                segment.segment_seconds for segment in segments
+            ]
+            print_chapter_entries(
+                build_chapter_entries(segments, planned_durations)
+            )
+
         if arguments.dry_run:
             print("DryRun: ファイルは書いていません。")
             return 0
@@ -480,9 +562,32 @@ def main():
             trimmed_segment_paths = trim_segments(
                 tool_paths["ffmpeg"], segments, raw_segment_paths, temp_directory
             )
+            chapter_file_path = None
+            if arguments.chapters:
+                # 結合位置のずれを避けるため、切り詰め後の区間尺を実測する。
+                measured_durations = []
+                for segment, trimmed_segment_path in zip(
+                    segments, trimmed_segment_paths
+                ):
+                    measured_duration = probe_duration_seconds(
+                        tool_paths["ffprobe"], trimmed_segment_path
+                    )
+                    if measured_duration is None:
+                        measured_duration = segment.segment_seconds
+                    measured_durations.append(measured_duration)
+                chapter_entries = build_chapter_entries(
+                    segments, measured_durations
+                )
+                print_chapter_entries(chapter_entries)
+                chapter_file_path = temp_directory / "chapters.txt"
+                write_chapter_file(chapter_entries, chapter_file_path)
+
             output_path.parent.mkdir(parents=True, exist_ok=True)
             join_segments(
-                tool_paths["mkvmerge"], trimmed_segment_paths, output_path
+                tool_paths["mkvmerge"],
+                trimmed_segment_paths,
+                output_path,
+                chapter_file_path,
             )
         finally:
             if arguments.keep_temp:

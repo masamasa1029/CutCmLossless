@@ -18,7 +18,10 @@ mkvmerge 単体でチャプター時刻を指定すると、開始・終了と�
 
 結果として本編は欠けず、各 CM の末尾がキーフレーム間隔の都合で数秒残る。
 すべてストリームコピーなので再エンコードはしない。音声・字幕トラックもそのまま残る。
-出力のチャプターは付けない。
+出力のチャプターは既定では付けない。`--chapters`（Python 版）を付けると、
+残った CM 末尾に「CM残り」、本編開始に「本編」のチャプターを付ける。
+再生中に次のチャプターへ飛ぶだけで CM 末尾を飛ばせる。
+チャプター時刻は、切り詰め後の区間尺を実測して積み上げる。
 
 ## ファイル
 
@@ -71,6 +74,7 @@ python Cut-CmLossless.py "Z:\library\movie.mkv" "E:\work\movie_nocm.mkv"
 | `--dry-run` | 区間の表だけ表示して、ファイルは書かない |
 | `--force` | 出力ファイルがあっても上書きする |
 | `--keep-temp` | 一時区間ファイルを消さずに残す |
+| `--chapters` | 残った CM 末尾に「CM残り」、本編開始に「本編」のチャプターを付ける（Python 版のみ） |
 | `--cm-pattern REGEX` | CM とみなすチャプター名の正規表現（既定 `^CM$`、大文字小文字は区別しない） |
 
 PowerShell 版は `-DryRun`、`-Force`、`-KeepTempSegments`、`-CmTitlePattern`。
@@ -90,4 +94,6 @@ PowerShell 版は `-DryRun`、`-Force`、`-KeepTempSegments`、`-CmTitlePattern`
   DryRun・本実行・結合・デコードまで確認。
 - Python 版は py_compile、合成ファイル DryRun（bash 版と区間表一致）、
   偽 mkvmerge での split / join 引数受け渡しまで確認。
+  `--chapters` のチャプター時刻計算（実測区間尺の積み上げ）と
+  チャプターファイル生成、join への引数受け渡しも偽 mkvmerge で確認。
   実 mkvmerge での通し実行は未実施。
