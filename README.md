@@ -3,6 +3,9 @@
 チャプター名が「CM」の区間を、無劣化（ストリームコピー）で取り除くスクリプト。
 denpa 録画のように「CM」と「本編」でチャプターが切られている MKV を想定している。
 
+取得はこのリポジトリのスクリプトをダウンロードするか、
+`git clone https://github.com/masamasa1029/CutCmLossless.git` でどうぞ。
+
 ## 方式
 
 チャプター境界にキーフレームがない場合、無劣化カットでは境界ぴったりには切れない。
@@ -101,3 +104,7 @@ PowerShell 版は `-DryRun`、`-Force`、`-KeepTempSegments`、`-CmTitlePattern`
   チャプター時刻計算まで確認。結合は `--chapter-charset` を
   `--chapters` より前に置く必要があり、逆順で失敗したため修正済み。
   修正後に実ファイルで再実行し、チャプター付き出力の成功を確認済み。
+
+## ライセンス
+
+MIT License です。詳細は [LICENSE](LICENSE) を参照してください。
