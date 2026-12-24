@@ -21,24 +21,20 @@ mkvmerge 単体でチャプター時刻を指定すると、開始・終了と�
 
 結果として本編は欠けず、各 CM の末尾がキーフレーム間隔の都合で数秒残る。
 すべてストリームコピーなので再エンコードはしない。音声・字幕トラックもそのまま残る。
-出力のチャプターは既定で付ける（Python 版）。残った CM 末尾に「CM残り」、
+出力のチャプターは既定で付ける。残った CM 末尾に「CM残り」、
 本編開始に「本編」のチャプターを付けるので、再生中に次のチャプターへ
 飛ぶだけで CM 末尾を飛ばせる。付けたくない場合は `--no-chapters`。
 チャプター時刻は、切り詰め後の区間尺を実測して積み上げる。
 
 ## ファイル
 
-- `Cut-CmLossless.py` — 本命。Windows / Ubuntu 共通。Python 3 標準ライブラリのみ。
-- `Cut-CmLossless.ps1` — Windows PowerShell 版（PowerShell 5.1 対策で ASCII のみ）。
-- `Cut-CmLossless.sh` — bash 版。チャプター解析だけ python3 を使う。
-
-3 本とも処理内容は同じ。今後の修正は Python 版を正とする。
+- `Cut-CmLossless.py` — 本体。Windows / Ubuntu 共通。Python 3 標準ライブラリのみ。
 
 ## 必要なもの
 
 - ffmpeg / ffprobe
 - mkvmerge（MKVToolNix）
-- Python 3（Python 版と bash 版）
+- Python 3
 
 ```bash
 # Ubuntu
@@ -51,7 +47,7 @@ winget install --id MoritzBunkus.MKVToolNix -e
 ```
 
 Windows では mkvmerge が PATH に無くても
-`C:\Program Files\MKVToolNix\mkvmerge.exe` を探す（Python 版・PowerShell 版）。
+`C:\Program Files\MKVToolNix\mkvmerge.exe` を探す。
 
 ## 使い方
 
@@ -77,10 +73,9 @@ python Cut-CmLossless.py "Z:\library\movie.mkv" "E:\work\movie_nocm.mkv"
 | `--dry-run` | 区間の表だけ表示して、ファイルは書かない |
 | `--force` | 出力ファイルがあっても上書きする |
 | `--keep-temp` | 一時区間ファイルを消さずに残す |
-| `--chapters` / `--no-chapters` | 残った CM 末尾に「CM残り」、本編開始に「本編」のチャプターを付ける／付けない（既定は付ける、Python 版のみ） |
+| `--chapters` / `--no-chapters` | 残った CM 末尾に「CM残り」、本編開始に「本編」のチャプターを付ける／付けない（既定は付ける） |
 | `--cm-pattern REGEX` | CM とみなすチャプター名の正規表現（既定 `^CM$`、大文字小文字は区別しない） |
 
-PowerShell 版は `-DryRun`、`-Force`、`-KeepTempSegments`、`-CmTitlePattern`。
 
 ## 注意
 
@@ -91,15 +86,11 @@ PowerShell 版は `-DryRun`、`-Force`、`-KeepTempSegments`、`-CmTitlePattern`
 
 ## 検証状況（2026-12-22）
 
-- AV1 1080p・Opus 2 本・字幕の実録画ファイルで PowerShell 版の DryRun を確認
-  （CM 末尾合計 25.427 秒、出力見込み約 2 時間 00 分 25 秒）。
-- 合成ファイル（H264 + Opus 2 本 + 字幕、チャプター付き）で bash 版の
-  DryRun・本実行・結合・デコードまで確認。
-- Python 版は py_compile、合成ファイル DryRun（bash 版と区間表一致）、
+- py_compile、合成ファイル（H264 + Opus 2 本 + 字幕、チャプター付き）での DryRun、
   偽 mkvmerge での split / join 引数受け渡しまで確認。
   `--chapters` のチャプター時刻計算（実測区間尺の積み上げ）と
   チャプターファイル生成、join への引数受け渡しも偽 mkvmerge で確認。
-- 実録画ファイル + mkvmerge v103.0 で Python 版 `--chapters` を実行し、
+- 実録画ファイル（AV1 1080p・Opus 2 本・字幕）+ mkvmerge v103.0 で `--chapters` を実行し、
   区間切り出し（分割判定が全区間 ActualStart と一致）・切り詰め・
   チャプター時刻計算まで確認。結合は `--chapter-charset` を
   `--chapters` より前に置く必要があり、逆順で失敗したため修正済み。
